@@ -21,6 +21,12 @@ import re
 import socket
 import ssl
 import sys
+
+for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on Arabic/emoji
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import threading
 import time
 import urllib.parse
@@ -1089,7 +1095,7 @@ def serve(host="127.0.0.1", port=8000):
                 self._send(404, "not found", "text/plain; charset=utf-8")
 
     srv = ThreadingHTTPServer((host, port), H)
-    url = "http://%s:%d/" % (host, port)
+    url = "http://%s:%d/" % (host, srv.server_address[1])
     print("")
     print("  🛡  WebVuln Scanner v%s" % VERSION)
     print("  الواجهة تعمل الآن على:  %s" % url)
@@ -1182,7 +1188,16 @@ def main(argv=None):
     up.add_argument("--host", default="127.0.0.1", help="bind host (default 127.0.0.1)")
     up.add_argument("--port", type=int, default=8000, help="port (default 8000)")
 
+    ap_ = sub.add_parser("app", help="double-click mode: open the web interface on a free port")
+
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        argv = ["app"]
     args = ap.parse_args(argv)
+    if args.cmd == "app":
+        serve("127.0.0.1", 0)
+        return 0
     if args.version:
         print("WebVuln Scanner v%s" % VERSION)
         return 0

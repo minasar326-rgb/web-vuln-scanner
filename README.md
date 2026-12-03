@@ -10,6 +10,27 @@
 
 ---
 
+## 🖱️ التحميل والتشغيل بدبل كليك (أسهل طريقة)
+
+1. نزّل النسخة المناسبة من صفحة [Releases](https://github.com/minasar326-rgb/web-vuln-scanner/releases):
+   - **كالي / لينكس**: الملف `webvuln-linux`
+   - **ويندوز**: الملف `webvuln-windows.exe`
+2. شغّله:
+   - ويندوز: دبل كليك على `webvuln-windows.exe`
+   - لينكس/كالي: `chmod +x webvuln-linux` مرة واحدة، وبعدين `./webvuln-linux`
+3. هيتفتحلك المتصفح على صفحة الفحص: اكتب رابط الموقع، علّم على مربع التأكيد إنك صاحب الموقع أو عندك إذن، ودوس افحص.
+4. هتطلعلك درجة أمان من 100 وكل مشكلة بطريقة إصلاحها، وتنزّل التقرير.
+
+## 🖱️ Download and double-click (easiest)
+
+1. Download from [Releases](https://github.com/minasar326-rgb/web-vuln-scanner/releases): `webvuln-linux` (Kali/Linux) or `webvuln-windows.exe` (Windows).
+2. Windows: double-click. Linux: `chmod +x webvuln-linux` once, then `./webvuln-linux`.
+3. Your browser opens the scan page: enter the URL, tick the authorization box, press scan.
+You get a score out of 100, each issue with its fix, and a downloadable report.
+Running with no arguments starts this app mode; the CLI (`scan`, `ui`) is unchanged.
+
+---
+
 ## المميزات
 
 - **فحص HTTPS/TLS كامل:** إصدار TLS المتفاوض عليه، قبول الإصدارات القديمة (TLS 1.0/1.1)، صلاحية الشهادة وتاريخ انتهائها، وتحويل HTTP إلى HTTPS.
