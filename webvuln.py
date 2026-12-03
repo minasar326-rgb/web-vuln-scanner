@@ -31,7 +31,7 @@ import threading
 import time
 import urllib.parse
 
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 UA = "WebVulnScanner/%s (authorized security testing only)" % VERSION
 TIMEOUT = 10
 MAX_BODY = 512 * 1024
@@ -243,10 +243,12 @@ def parse_set_cookie(raw):
     return cookie
 
 
-def finding(cat, sev, title_ar, title_en, desc_ar, desc_en, fix_ar, fix_en, evidence=""):
+def finding(cat, sev, title_ar, title_en, desc_ar, desc_en, fix_ar, fix_en,
+            evidence="", repro_ar="", repro_en=""):
     return {"cat": cat, "sev": sev, "title_ar": title_ar, "title_en": title_en,
             "desc_ar": desc_ar, "desc_en": desc_en, "fix_ar": fix_ar,
-            "fix_en": fix_en, "evidence": evidence}
+            "fix_en": fix_en, "evidence": evidence,
+            "repro_ar": repro_ar, "repro_en": repro_en}
 
 
 HEADER_CHECKS = [
@@ -342,7 +344,173 @@ PROBE_PATHS = [
      "A legacy Flash policy that may allow cross-domain access. Verify it is not permissive.",
      "احذفه إن لم يكن مطلوبًا، أو قيّده بالنطاقات الضرورية فقط.",
      "Remove it if unneeded, or restrict it to the required domains only."),
+    ("/.git/config", "critical", lambda st, b: st == 200 and b"[core]" in b,
+     "إعدادات Git مكشوفة (/.git/config)",
+     "Exposed Git config (/.git/config)",
+     "ملف إعدادات المستودع متاح؛ غالبًا يعني أن كامل الكود المصدري قابل للتنزيل.",
+     "The repository config is readable; the full source tree is usually downloadable too.",
+     "احظر الوصول لمجلد .git فورًا واحذفه من الإنتاج.",
+     "Block .git access immediately and remove it from production."),
+    ("/.svn/entries", "high", lambda st, b: st == 200 and len(b) > 0,
+     "مستودع SVN مكشوف (/.svn)",
+     "Exposed SVN repository (/.svn)",
+     "بيانات SVN متاحة من الويب وقد تسرّب الكود المصدري كاملًا.",
+     "SVN metadata is web-accessible and can leak the entire source tree.",
+     "احظر الوصول لمجلد .svn في إعداد السيرفر.",
+     "Block .svn access at the server level."),
+    ("/backup.zip", "high", lambda st, b: st == 200 and len(b) > 200,
+     "نسخة احتياطية قابلة للتنزيل (/backup.zip)",
+     "Downloadable backup archive (/backup.zip)",
+     "أرشيف نسخة احتياطية متاح للجميع؛ غالبًا يحتوي الكود وقواعد البيانات والأسرار.",
+     "A backup archive is publicly downloadable; it usually holds code, databases and secrets.",
+     "احذف ملفات النسخ الاحتياطي من مجلد الويب فورًا وغيّر أي أسرار تسرّبت.",
+     "Remove backup files from the web root now and rotate anything they leaked."),
+    ("/db.sql", "high", lambda st, b: st == 200 and (b"CREATE TABLE" in b or b"INSERT INTO" in b),
+     "تفريغ قاعدة بيانات مكشوف (/db.sql)",
+     "Exposed database dump (/db.sql)",
+     "ملف SQL كامل متاح للتحميل؛ يحتوي بيانات المستخدمين وكلمات المرور غالبًا.",
+     "A full SQL dump is downloadable; it likely holds user data and password hashes.",
+     "احذف الملف فورًا، وغيّر كل كلمات المرور، وراجع من وصل إليه.",
+     "Delete the file now, rotate credentials, and review who reached it."),
+    ("/web.config", "medium", lambda st, b: st == 200 and b"<configuration" in b,
+     "ملف web.config مكشوف",
+     "Exposed web.config",
+     "ملف إعداد IIS قد يحتوي بيانات اتصال قواعد البيانات ومفاتيح التشفير.",
+     "An IIS config file that may hold DB connection strings and machine keys.",
+     "احظر تنزيل web.config من إعداد IIS.",
+     "Block web.config download in IIS settings."),
+    ("/phpmyadmin/", "medium", lambda st, b: st == 200 and b"phpmyadmin" in b.lower(),
+     "لوحة phpMyAdmin مكشوفة",
+     "phpMyAdmin panel exposed",
+     "واجهة إدارة قاعدة البيانات متاحة من الويب؛ هدف مباشر لهجمات تخمين كلمات المرور.",
+     "The database admin UI is web-facing; a direct target for password guessing.",
+     "قيّد الوصول بعنوان IP أو VPN واحمها بمصادقة إضافية.",
+     "Restrict it by IP or VPN and add an extra auth layer."),
+    ("/admin", "medium", lambda st, b: st == 200 and re.search(b"(login|password|admin|dashboard)", b, re.I) is not None,
+     "لوحة إدارة مكشوفة (/admin)",
+     "Admin panel exposed (/admin)",
+     "صفحة إدارة متاحة علنًا؛ تأكد أنها محمية بمصادقة قوية و MFA.",
+     "An admin page is publicly reachable; make sure it sits behind strong auth and MFA.",
+     "قيّد الوصول للوحة بالشبكة الداخلية أو قائمة عناوين مسموحة.",
+     "Restrict the panel to the internal network or an allowlist."),
+    ("/server-info", "medium", lambda st, b: st == 200 and (b"Apache" in b or b"Server Information" in b),
+     "صفحة معلومات السيرفر مكشوفة (/server-info)",
+     "Exposed server info page (/server-info)",
+     "تكشف الوحدات والإعدادات الداخلية للسيرفر.",
+     "Reveals server modules and internal configuration.",
+     "عطّل mod_info أو قيّده بـ localhost.",
+     "Disable mod_info or restrict it to localhost."),
+    ("/actuator/env", "high", lambda st, b: st == 200 and (b"propertySources" in b or b"systemProperties" in b),
+     "Spring Actuator مكشوف (/actuator/env)",
+     "Spring Actuator exposed (/actuator/env)",
+     "نقطة actuator/env تكشف متغيرات البيئة وأسرار الإعداد.",
+     "The actuator/env endpoint leaks environment variables and config secrets.",
+     "عطّل نقاط actuator الحساسة أو احمها بمصادقة.",
+     "Disable sensitive actuator endpoints or protect them with auth."),
+    ("/swagger.json", "low", lambda st, b: st == 200 and (b"swagger" in b.lower() or b"openapi" in b.lower()),
+     "توثيق API مكشوف (swagger)",
+     "API documentation exposed (swagger)",
+     "خريطة كاملة لنقاط الـ API متاحة للمهاجم لتسهيل الاستطلاع.",
+     "A full API map is available, easing attacker reconnaissance.",
+     "قيّد الوصول للتوثيق في بيئة الإنتاج.",
+     "Restrict API docs in production."),
+    ("/metrics", "low", lambda st, b: st == 200 and (b"# HELP" in b or b"# TYPE" in b),
+     "نقطة مقاييس مكشوفة (/metrics)",
+     "Metrics endpoint exposed (/metrics)",
+     "مقاييس Prometheus تكشف تفاصيل تشغيلية داخلية.",
+     "Prometheus metrics leak internal operational details.",
+     "قيّد /metrics بالشبكة الداخلية.",
+     "Restrict /metrics to the internal network."),
+    ("/.DS_Store", "low", lambda st, b: st == 200 and b[:4] == b"Bud1",
+     "ملف .DS_Store مكشوف",
+     "Exposed .DS_Store file",
+     "ملف macOS يكشف أسماء الملفات والمجلدات الموجودة في الدليل.",
+     "A macOS file that leaks the directory's file and folder names.",
+     "احذف الملف واحظر تنزيله من السيرفر.",
+     "Delete it and block its download at the server."),
 ]
+
+# ---------------- injection testing (XSS / SQLi / open redirect) ----------------
+
+XSS_CANARY = "wvs7q'\"><x"  # unique marker with the chars XSS needs
+SQLI_PROBES = ("'", '"', "')", '")')
+SQLI_ERROR_RES = [
+    (re.compile(r"SQL syntax.{0,80}(MySQL|MariaDB)|check the manual that corresponds to your (MySQL|MariaDB)|mysql_fetch|MySqlException|valid MySQL result", re.I | re.S), "MySQL/MariaDB"),
+    (re.compile(r"PostgreSQL.{0,40}ERROR|pg_query|pg_exec|PSQLException|unterminated quoted string", re.I), "PostgreSQL"),
+    (re.compile(r"SQLite.{0,30}error|sqlite3?\.OperationalError|SQLITE_ERROR|near \".+\": syntax error", re.I), "SQLite"),
+    (re.compile(r"\bORA-\d{4,5}\b|Oracle.{0,20}error", re.I), "Oracle"),
+    (re.compile(r"Microsoft.{0,40}(ODBC|OLE DB)|Unclosed quotation mark|SqlException|\[SQL Server\]", re.I), "MSSQL"),
+    (re.compile(r"SQLSTATE\[\w+\]|syntax error at or near", re.I), "SQL (generic)"),
+]
+OPEN_REDIRECT_PARAMS = ("url", "next", "redirect", "redirect_uri", "return",
+                        "return_url", "returnurl", "dest", "destination",
+                        "redir", "target", "rurl", "continue", "goto", "to")
+CSRF_NAMES = ("csrf", "_csrf", "csrftoken", "csrf_token", "_token", "token",
+              "authenticity_token", "__requestverificationtoken", "nonce", "_wpnonce")
+MAX_INJECTION_POINTS = 8
+
+
+class FormParser(object):
+    """Extract forms and their inputs from an HTML page (stdlib html.parser)."""
+
+    def __init__(self):
+        from html.parser import HTMLParser
+
+        class _P(HTMLParser):
+            def __init__(self):
+                HTMLParser.__init__(self)
+                self.forms = []
+                self._cur = None
+
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                if tag == "form":
+                    self._cur = {"action": a.get("action", ""),
+                                 "method": (a.get("method", "get") or "get").lower(),
+                                 "inputs": []}
+                    self.forms.append(self._cur)
+                elif tag in ("input", "textarea", "select") and self._cur is not None:
+                    self._cur["inputs"].append({
+                        "name": a.get("name", ""),
+                        "type": (a.get("type", "text") or "text").lower()})
+
+            def handle_endtag(self, tag):
+                if tag == "form":
+                    self._cur = None
+
+        self._cls = _P
+
+    def parse(self, html_text):
+        p = self._cls()
+        try:
+            p.feed(html_text)
+        except Exception:
+            pass
+        return [f for f in p.forms if any(i["name"] for i in f["inputs"])]
+
+
+def weak_cipher_accepted(host, port):
+    """Try a handshake limited to legacy weak ciphers (3DES/RC4/DES).
+    Returns the negotiated cipher name, False if refused, None if untestable."""
+    try:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        try:
+            ctx.set_ciphers("3DES:RC4:DES:EXP:@SECLEVEL=0")
+        except Exception:
+            return None
+        if hasattr(ssl, "TLSVersion"):
+            try:
+                ctx.maximum_version = ssl.TLSVersion.TLSv1_2  # weak ciphers are <=1.2 anyway
+            except Exception:
+                pass
+        with socket.create_connection((host, port), timeout=8) as s:
+            with ctx.wrap_socket(s, server_hostname=host) as ss:
+                c = ss.cipher()
+                return c[0] if c else True
+    except Exception:
+        return False
 
 
 class Scanner(object):
@@ -434,6 +602,13 @@ class Scanner(object):
         self.log("جاري فحص الإعدادات الخاطئة (CORS/الطرق)...", "Checking misconfigurations (CORS/methods)...", 88)
         self._check_misconfig(is_https)
 
+        self.log("جاري تدقيق النماذج (CSRF/كلمات المرور)...", "Auditing forms (CSRF/passwords)...", 93)
+        self.forms = self._check_forms(p, is_https)
+
+        if self.deep:
+            self.log("جاري اختبار الحقن (XSS/SQLi/تحويل)...", "Testing injection (XSS/SQLi/redirects)...", 96)
+            self._check_injection()
+
         score = 100
         counts = {s: 0 for s in SEV_ORDER}
         for f in self.findings:
@@ -477,8 +652,45 @@ class Scanner(object):
                         "عطّل TLS 1.0/1.1 وفعّل TLS 1.2 و 1.3 فقط.",
                         "Disable TLS 1.0/1.1 and enable only TLS 1.2 and 1.3.",
                         "Negotiated: %s" % v))
+            cinfo = tls.get("cipher")
+            if cinfo and cinfo.get("name"):
+                cname = cinfo["name"].upper()
+                if any(w in cname for w in ("RC4", "DES", "3DES", "NULL", "EXPORT", "MD5", "anon")):
+                    self.findings.append(finding(
+                        "https", "high",
+                        "شيفرة TLS ضعيفة قيد الاستخدام: %s" % cinfo["name"],
+                        "Weak TLS cipher negotiated: %s" % cinfo["name"],
+                        "الشيفرة المتفاوض عليها قابلة للكسر عمليًا (مثل RC4/3DES/EXPORT).",
+                        "The negotiated cipher is practically breakable (RC4/3DES/EXPORT class).",
+                        "اقصر قائمة الشيفرات على AEAD الحديثة (AES-GCM / ChaCha20-Poly1305).",
+                        "Restrict the cipher list to modern AEAD suites (AES-GCM / ChaCha20-Poly1305).",
+                        "Negotiated cipher: %s (%s bits)" % (cinfo["name"], cinfo.get("bits"))))
+            if self.deep and not local:
+                weak = weak_cipher_accepted(host, port)
+                if weak:
+                    self.findings.append(finding(
+                        "https", "high",
+                        "السيرفر يقبل شيفرات ضعيفة قديمة",
+                        "Server accepts legacy weak ciphers",
+                        "نجح تفاوض بشيفرات من عائلة 3DES/RC4/EXPORT؛ يمكّن هجمات مثل SWEET32.",
+                        "A handshake with 3DES/RC4/EXPORT-class ciphers succeeded; enables attacks like SWEET32.",
+                        "احذف الشيفرات الضعيفة من إعداد TLS للسيرفر.",
+                        "Remove weak ciphers from the server TLS configuration.",
+                        "Weak handshake succeeded: %s" % weak))
             cert = tls.get("cert")
             if cert:
+                subj = (cert.get("subject_cn") or "").strip().lower()
+                iss = (cert.get("issuer_cn") or "").strip().lower()
+                if subj and iss and subj == iss:
+                    self.findings.append(finding(
+                        "https", "medium",
+                        "شهادة TLS موقعة ذاتيًا",
+                        "Self-signed TLS certificate",
+                        "الشهادة موقعة من نفسها؛ لا يمكن التحقق من هوية الموقع ويسهل انتحالها (MITM).",
+                        "The certificate is self-signed; the site's identity cannot be verified and MITM is easy.",
+                        "استخدم شهادة من جهة موثوقة مثل Let's Encrypt.",
+                        "Use a certificate from a trusted CA such as Let's Encrypt.",
+                        "subject=issuer: %s" % cert.get("subject_cn")))
                 dl = cert.get("days_left")
                 if dl is not None:
                     if dl < 0:
@@ -556,6 +768,12 @@ class Scanner(object):
             if name == "strict-transport-security" and not is_https:
                 continue  # HSTS only meaningful over https; HTTP issue already reported
             if val is None:
+                if name == "x-frame-options":
+                    csp = resp.header("content-security-policy") or ""
+                    if "frame-ancestors" in csp.lower():
+                        self.add_pass("حماية Clickjacking عبر CSP frame-ancestors",
+                                      "Clickjacking protection via CSP frame-ancestors")
+                        continue
                 self.findings.append(finding("headers", sev, tar, ten, dar, den, far, fen))
             else:
                 if name == "content-security-policy":
@@ -789,6 +1007,177 @@ class Scanner(object):
             else:
                 self.add_pass("لا يوجد محتوى مختلط", "No mixed content found")
 
+    def _check_forms(self, p, is_https):
+        """Parse forms from the main page and audit them for CSRF and transport flaws."""
+        try:
+            text = self.response.body[:MAX_BODY].decode("utf-8", "replace")
+        except Exception:
+            return []
+        forms = FormParser().parse(text)
+        for f in forms:
+            action = f["action"] or self.final_url
+            action = urllib.parse.urljoin(self.final_url, action)
+            names = [i["name"] for i in f["inputs"] if i["name"]]
+            types = [i["type"] for i in f["inputs"]]
+            label = action.replace(self.base, "") or "/"
+            has_password = "password" in types
+            if has_password and not is_https:
+                self.findings.append(finding(
+                    "forms", "high",
+                    "نموذج كلمة مرور عبر HTTP غير المشفر: %s" % label,
+                    "Password form over plain HTTP: %s" % label,
+                    "بيانات الدخول تنتقل مكشوفة عبر الشبكة ويمكن اعتراضها.",
+                    "Credentials travel in cleartext and can be intercepted.",
+                    "قدّم النموذج عبر HTTPS فقط، وفعّل HSTS.",
+                    "Serve the form over HTTPS only, and enable HSTS.",
+                    "<form action=%s method=%s> with password field on %s" % (action, f["method"], self.final_url)))
+            if has_password and is_https and action.startswith("http://"):
+                self.findings.append(finding(
+                    "forms", "high",
+                    "نموذج كلمة مرور يُرسل لوجهة HTTP: %s" % label,
+                    "Password form posts to an HTTP endpoint: %s" % label,
+                    "الصفحة مشفرة لكن النموذج يرسل كلمة المرور لرابط غير مشفر.",
+                    "The page is encrypted but the form posts the password to plain HTTP.",
+                    "غيّر action النموذج إلى رابط HTTPS.",
+                    "Point the form action at an HTTPS URL.",
+                    "form action=%s" % action))
+            if f["method"] == "post":
+                has_csrf = any(any(h in n.lower() for h in CSRF_NAMES) for n in names)
+                if not has_csrf:
+                    self.findings.append(finding(
+                        "forms", "medium",
+                        "نموذج POST بدون رمز حماية CSRF: %s" % label,
+                        "POST form without a CSRF token: %s" % label,
+                        "لا يوجد حقل token مخفي؛ يمكن لموقع خبيث تنفيذ الطلب باسم المستخدم (CSRF).",
+                        "No hidden token field; a malicious site can submit this form as the user (CSRF).",
+                        "أضف رمز CSRF فريد لكل جلسة وتحقق منه في السيرفر، واضبط SameSite للكوكيز.",
+                        "Add a per-session CSRF token verified server-side, and set SameSite cookies.",
+                        "<form action=%s method=post> fields: %s" % (action, ", ".join(names[:8]))))
+        if forms:
+            self.add_pass("تم تدقيق %d نموذج في الصفحة" % len(forms),
+                          "Audited %d form(s) on the page" % len(forms))
+        return forms
+
+    def _injection_points(self, forms):
+        """Collect (kind, url, param, method, fields) test points, bounded for speed."""
+        points = []
+        qs = urllib.parse.parse_qsl(urllib.parse.urlparse(self.final_url).query)
+        for name, _val in qs:
+            points.append(("query", self.final_url, name, "get", None))
+        for f in forms or []:
+            action = urllib.parse.urljoin(self.final_url, f["action"] or self.final_url)
+            for i in f["inputs"]:
+                if i["name"] and i["type"] not in ("submit", "button", "file", "checkbox", "radio", "hidden", "password"):
+                    points.append(("form", action, i["name"], f["method"],
+                                   [x["name"] for x in f["inputs"] if x["name"]]))
+        # de-duplicate (url, param) and bound the count
+        seen = set()
+        out = []
+        for pt in points:
+            key = (pt[1], pt[2])
+            if key not in seen:
+                seen.add(key)
+                out.append(pt)
+            if len(out) >= MAX_INJECTION_POINTS:
+                break
+        return out
+
+    def _build_probe_url(self, url, param, value, fields):
+        pr = urllib.parse.urlparse(url)
+        qs = dict(urllib.parse.parse_qsl(pr.query))
+        if fields:
+            for f in fields:
+                qs.setdefault(f, "1")
+        qs[param] = value
+        return urllib.parse.urlunparse(pr._replace(query=urllib.parse.urlencode(qs)))
+
+    def _check_injection(self):
+        points = self._injection_points(getattr(self, "forms", []))
+        if not points:
+            self.add_pass("لا توجد نقاط إدخال لاختبار الحقن عليها",
+                          "No input points found for injection testing")
+            return
+        xss_tested = sqli_ok = 0
+        for kind, url, param, method, fields in points:
+            # ---- reflected XSS canary ----
+            probe = self._build_probe_url(url, param, XSS_CANARY, fields)
+            r = fetch(probe, method="GET")
+            if not r.error:
+                body = r.body[:MAX_BODY]
+                text = body.decode("utf-8", "replace")
+                if XSS_CANARY in text:
+                    idx = text.find(XSS_CANARY)
+                    ctx = text[max(0, idx - 60):idx + len(XSS_CANARY) + 40]
+                    self.findings.append(finding(
+                        "injection", "high",
+                        "XSS منعكس (Reflected XSS) في المعامل: %s" % param,
+                        "Reflected XSS in parameter: %s" % param,
+                        "القيمة المرسلة تنعكس في الصفحة كما هي بدون ترميز؛ يمكن تنفيذ JavaScript خبيث في متصفح الضحية لسرقة الجلسة.",
+                        "The sent value is reflected unencoded; malicious JavaScript can run in the victim's browser to steal sessions.",
+                        "رمّز كل المخرجات حسب السياق (HTML/attribute/JS)، وفعّل CSP صارمة.",
+                        "Encode all output per context (HTML/attribute/JS), and deploy a strict CSP.",
+                        "Reflected raw in response:\n...%s..." % ctx.replace("\n", " "),
+                        "افتح: %s\nثم جرّب حمولة مثل: \"><script>alert(document.cookie)</script>" % probe,
+                        "Open: %s\nThen try a payload like: \"><script>alert(document.cookie)</script>" % probe))
+                else:
+                    import html as _h
+                    if _h.escape(XSS_CANARY) in text or urllib.parse.quote(XSS_CANARY) in text:
+                        xss_tested += 1
+            # ---- error-based SQLi ----
+            hit = None
+            for q in SQLI_PROBES:
+                probe = self._build_probe_url(url, param, "1" + q, fields)
+                r = fetch(probe, method="GET")
+                if r.error:
+                    continue
+                text = r.body[:MAX_BODY].decode("utf-8", "replace")
+                for rx, db in SQLI_ERROR_RES:
+                    m = rx.search(text)
+                    if m:
+                        hit = (q, db, m.group(0))
+                        break
+                if hit:
+                    break
+            if hit:
+                q, db, snippet = hit
+                self.findings.append(finding(
+                    "injection", "critical",
+                    "حقن SQL (SQLi) في المعامل: %s (%s)" % (param, db),
+                    "SQL injection in parameter: %s (%s)" % (param, db),
+                    "إدخال علامة اقتباس أظهر خطأ قاعدة بيانات %s في الصفحة؛ غالبًا يمكن استخراج كامل قاعدة البيانات." % db,
+                    "A quote character triggered a %s database error in the page; the full database can likely be extracted." % db,
+                    "استخدم استعلامات مُعدّة (prepared statements) حصريًا، وقلّل صلاحيات حساب القاعدة، وأخفِ أخطاء SQL عن المستخدم.",
+                    "Use prepared statements exclusively, least-privilege DB accounts, and never show SQL errors to users.",
+                    "Probe %r produced %s error: %s" % (q, db, snippet[:150]),
+                    "افتح: %s\nثم جرّب أدوات مثل sqlmap على هذا المعامل في بيئة اختبار." % self._build_probe_url(url, param, "1'", fields),
+                    "Open: %s\nThen validate with sqlmap against this parameter in a lab." % self._build_probe_url(url, param, "1'", fields)))
+            else:
+                sqli_ok += 1
+            # ---- open redirect ----
+            if param.lower() in OPEN_REDIRECT_PARAMS:
+                probe = self._build_probe_url(url, param, "https://wvs-redirect-test.invalid/", fields)
+                r = fetch(probe, method="GET")
+                if not r.error and r.status in (301, 302, 303, 307, 308):
+                    loc = r.header("location") or ""
+                    if "wvs-redirect-test.invalid" in loc:
+                        self.findings.append(finding(
+                            "injection", "medium",
+                            "تحويل مفتوح (Open Redirect) في المعامل: %s" % param,
+                            "Open redirect in parameter: %s" % param,
+                            "يمكن توجيه المستخدمين لموقع تصيّد عبر رابط يبدو من نطاقك.",
+                            "Users can be bounced to a phishing site through a link on your domain.",
+                            "استخدم قائمة بيضاء بالوجهات المسموحة أو روابط نسبية فقط.",
+                            "Use an allowlist of destinations or relative URLs only.",
+                            "Location: %s" % loc[:150],
+                            "افتح: %s ولاحظ أن المتصفح يذهب لموقع خارجي." % probe,
+                            "Open: %s and notice the browser lands on an external site." % probe))
+        if xss_tested:
+            self.add_pass("المخرجات مرمّزة ضد XSS في %d نقطة اختبار" % xss_tested,
+                          "Output is XSS-encoded at %d tested point(s)" % xss_tested)
+        if sqli_ok:
+            self.add_pass("لا أخطاء SQL ظاهرة في %d نقطة اختبار" % sqli_ok,
+                          "No SQL errors surfaced at %d tested point(s)" % sqli_ok)
+
 
 # ---------------- HTML report ----------------
 
@@ -824,6 +1213,9 @@ font-size:.78rem;font-weight:800;color:#fff}
 .finding .fix{background:#eef4ff;border-radius:8px;padding:8px 12px;font-size:.9rem;margin-top:6px;color:#175cd3}
 .finding .ev{direction:ltr;text-align:left;background:#f2f4f7;border-radius:8px;padding:6px 10px;
 font-family:Consolas,monospace;font-size:.8rem;color:#475467;overflow-x:auto;white-space:pre-wrap;margin-top:6px}
+.finding .repro{direction:ltr;text-align:left;background:#fff8eb;border:1px solid #fde4b5;border-radius:8px;
+padding:8px 12px;font-family:Consolas,monospace;font-size:.8rem;color:#7a4a08;overflow-x:auto;
+white-space:pre-wrap;margin-top:6px}
 .legal{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;
 padding:12px 16px;font-size:.88rem;margin-bottom:16px}
 h2.sec{font-size:1.1rem;margin:22px 0 10px}
@@ -848,7 +1240,8 @@ const T={
  nofind:{ar:'لا توجد نتائج — ممتاز!',en:'No findings — excellent!'},
  cats:{headers:{ar:'هيدرز الأمان',en:'Security headers'},https:{ar:'HTTPS و TLS',en:'HTTPS & TLS'},
  cookies:{ar:'أمان الكوكيز',en:'Cookie security'},disclosure:{ar:'تسريب معلومات',en:'Info disclosure'},
- exposure:{ar:'ملفات مكشوفة',en:'Exposed files'},misconfig:{ar:'إعدادات خاطئة',en:'Misconfiguration'}}
+ exposure:{ar:'ملفات مكشوفة',en:'Exposed files'},misconfig:{ar:'إعدادات خاطئة',en:'Misconfiguration'},
+ injection:{ar:'حقن (XSS/SQLi)',en:'Injection (XSS/SQLi)'},forms:{ar:'نماذج الإدخال',en:'Input forms'}}
 };
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function gradeColor(g){return {A:'#067647',B:'#079455',C:'#b54708',D:'#dc6803',F:'#b42318'}[g]||'#667085'}
@@ -869,7 +1262,8 @@ function render(){
    <h3>${esc(f['title_'+LANG])}</h3>
    <p>${esc(f['desc_'+LANG])}</p>
    <div class="fix">🛠 <b>${T.fix[LANG]}:</b> ${esc(f['fix_'+LANG])}</div>
-   ${f.evidence?`<div class="ev">${esc(f.evidence)}</div>`:''}</div>`;
+   ${f.evidence?`<div class="ev">${esc(f.evidence)}</div>`:''}
+   ${f['repro_'+LANG]?`<div class="repro">↻ <b>${T.repro[LANG]}:</b>\n${esc(f['repro_'+LANG])}</div>`:''}</div>`;
   }
  }
  let ph='<ul class="pass">';for(const p of d.passed)ph+=`<li>${esc(p[LANG])}</li>`;ph+='</ul>';

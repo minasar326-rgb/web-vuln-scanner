@@ -33,12 +33,15 @@ Running with no arguments starts this app mode; the CLI (`scan`, `ui`) is unchan
 
 ## المميزات
 
-- **فحص HTTPS/TLS كامل:** إصدار TLS المتفاوض عليه، قبول الإصدارات القديمة (TLS 1.0/1.1)، صلاحية الشهادة وتاريخ انتهائها، وتحويل HTTP إلى HTTPS.
-- **هيدرز الأمان:** HSTS، Content-Security-Policy (مع كشف `unsafe-inline`/`unsafe-eval`)، X-Frame-Options، X-Content-Type-Options، Referrer-Policy، Permissions-Policy، وX-XSS-Protection المهجور.
+- **فحص HTTPS/TLS كامل:** إصدار TLS المتفاوض عليه، قبول الإصدارات القديمة (TLS 1.0/1.1)، الشيفرات الضعيفة (3DES/RC4/EXPORT) بالتفاوض الفعلي، الشهادات الموقعة ذاتيًا، صلاحية الشهادة وتاريخ انتهائها، وتحويل HTTP إلى HTTPS.
+- **اختبار حقن فعلي (v1.2.0):** يكتشف نقاط الإدخال من روابط الصفحة والنماذج ثم يختبرها فعليًا: **XSS منعكس** بعلامة فريدة والتحقق من غياب الترميز، **حقن SQL** بالأخطاء (MySQL/PostgreSQL/SQLite/Oracle/MSSQL) مع نص الخطأ كدليل، و**تحويل مفتوح** في معاملات url/next/redirect. كل نتيجة بخطوات إعادة إنتاج جاهزة.
+- **تدقيق النماذج:** نماذج POST بدون رمز CSRF، نماذج كلمات مرور عبر HTTP أو ترسل لوجهة غير مشفرة.
+- **هيدرز الأمان:** HSTS، Content-Security-Policy (مع كشف `unsafe-inline`/`unsafe-eval`)، X-Frame-Options (أو frame-ancestors في CSP)، X-Content-Type-Options، Referrer-Policy، Permissions-Policy، وX-XSS-Protection المهجور.
 - **أمان الكوكيز:** تحليل كل كوكي: Secure وHttpOnly وSameSite، مع ترقية الخطورة لكوكيز الجلسات تلقائيًا.
 - **تسريب المعلومات:** هيدرز Server وX-Powered-By وغيرها، وبصمة نظام إدارة المحتوى من وسم generator.
-- **ملفات مكشوفة:** `/.git/HEAD`، `/.env`، `/server-status`، `/phpinfo.php`، `/robots.txt`، `/crossdomain.xml`.
+- **ملفات ومسارات مكشوفة:** `/.git/HEAD` و`/.git/config`، `/.env`، `/server-status`، `/server-info`، `/phpinfo.php`، `/backup.zip`، `/db.sql`، `/web.config`، `/.svn`، `/phpmyadmin/`، `/admin`، `/actuator/env`، `/swagger.json`، `/metrics`، `/.DS_Store`، `/robots.txt`، `/crossdomain.xml`.
 - **إعدادات خاطئة:** CORS متساهل (wildcard أو عكس أي Origin)، طرق HTTP خطيرة (PUT/DELETE/TRACE)، ثغرة XST، والمحتوى المختلط (Mixed Content).
+- **نتائج بالدليل وخطوات إعادة الإنتاج:** كل نتيجة لها شدة ودليل فني وخطوات repro لتأكيدها يدويًا.
 - **نتيجة أمان من 100 مع تقدير (A–F)** وتصنيف كل نتيجة: حرجة / عالية / متوسطة / منخفضة / معلومة.
 - **واجهتان:** سطر أوامر يولّد تقرير HTML، أو واجهة ويب محلية بزر واحد — عربي (RTL) افتراضيًا مع زر English.
 - **صفر مكتبات خارجية:** بايثون 3.8+ فقط. يعمل على كالي لينكس وويندوز وماك.
@@ -105,12 +108,15 @@ A zero-dependency website security scanner: missing/weak security headers, HTTPS
 
 ## Features
 
-- Full HTTPS/TLS audit: negotiated version, legacy TLS 1.0/1.1 acceptance, certificate validity and expiry, HTTP→HTTPS redirect.
-- Security headers: HSTS (incl. short max-age), CSP (incl. `unsafe-inline`/`unsafe-eval` weakening), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, deprecated X-XSS-Protection.
+- Full HTTPS/TLS audit: negotiated version, legacy TLS 1.0/1.1 acceptance, weak-cipher handshake testing (3DES/RC4/EXPORT), self-signed certificate detection, certificate validity and expiry, HTTP→HTTPS redirect.
+- **Active injection testing (v1.2.0):** discovers input points from links and forms, then actually tests them: **reflected XSS** with a unique canary and encoding verification, **error-based SQLi** (MySQL/PostgreSQL/SQLite/Oracle/MSSQL) with the matched database error as evidence, and **open redirects** on url/next/redirect-style parameters. Every finding ships with reproduction steps.
+- **Form auditing:** POST forms without CSRF tokens, password forms over HTTP or posting to cleartext endpoints.
+- Security headers: HSTS (incl. short max-age), CSP (incl. `unsafe-inline`/`unsafe-eval` weakening), X-Frame-Options (or CSP frame-ancestors), X-Content-Type-Options, Referrer-Policy, Permissions-Policy, deprecated X-XSS-Protection.
 - Cookie security: per-cookie Secure/HttpOnly/SameSite analysis with automatic severity upgrade for session cookies.
 - Information disclosure: Server, X-Powered-By and friends, CMS generator fingerprint.
-- Exposed files: `/.git/HEAD`, `/.env`, `/server-status`, `/phpinfo.php`, `/robots.txt`, `/crossdomain.xml`.
+- Exposed files and paths: `/.git/HEAD` and `/.git/config`, `/.env`, `/server-status`, `/server-info`, `/phpinfo.php`, `/backup.zip`, `/db.sql`, `/web.config`, `/.svn`, `/phpmyadmin/`, `/admin`, `/actuator/env`, `/swagger.json`, `/metrics`, `/.DS_Store`, `/robots.txt`, `/crossdomain.xml`.
 - Misconfigurations: permissive CORS (wildcard or reflected origin), dangerous HTTP methods, XST via TRACE, mixed content.
+- Evidence-based findings: every result carries a severity, technical evidence, and ready repro steps.
 - Security score out of 100 with a letter grade (A–F).
 - Two interfaces: CLI that emits an HTML report, or a one-button local web UI — Arabic RTL by default with an English toggle.
 - Python 3.8+ standard library only. Runs on Kali Linux, Windows, macOS.

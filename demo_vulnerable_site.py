@@ -16,6 +16,10 @@ HTML = b"""<!DOCTYPE html><html><head><title>VulnTrain</title>
 <meta name="generator" content="WordPress 5.0.22"></head>
 <body><h1>VulnTrain - deliberately vulnerable training app</h1>
 <img src="http://127.0.0.1:8080/logo.png">
+<form action="/search" method="get"><input name="q" type="text"><input type="submit" value="Search"></form>
+<form action="/item" method="get"><input name="id" type="text"><input type="submit" value="Lookup"></form>
+<form action="/comment" method="post"><input name="name" type="text"><textarea name="body"></textarea><input type="submit" value="Post"></form>
+<p><a href="/item?id=1">Item 1</a> <a href="/go?next=/">Home</a></p>
 <p>For local scanner testing only.</p></body></html>"""
 
 
@@ -65,6 +69,49 @@ class H(BaseHTTPRequestHandler):
         elif p == "/robots.txt":
             body = b"User-agent: *\nDisallow: /admin/\nDisallow: /backup/\n"
             self._bad_headers(200, "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif p == "/search":
+            # reflected XSS: echoes ?q= with no encoding
+            from urllib.parse import urlparse, parse_qs
+            q = parse_qs(urlparse(self.path).query).get("q", [""])[0]
+            body = ("<h1>Results for " + q + "</h1>").encode("utf-8", "replace")
+            self._bad_headers()
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif p == "/item":
+            # error-based SQLi: a quote triggers a raw MySQL error
+            from urllib.parse import urlparse, parse_qs
+            iid = parse_qs(urlparse(self.path).query).get("id", ["1"])[0]
+            if "'" in iid or '"' in iid or ")" in iid:
+                body = (b"<b>Warning</b>: mysql_fetch_assoc(): supplied argument is not a valid MySQL result "
+                        b"resource in /var/www/item.php on line 42<br>You have an error in your SQL syntax; "
+                        b"check the manual that corresponds to your MySQL server version")
+            else:
+                body = b"<h1>Item #1</h1><p>Widget</p>"
+            self._bad_headers()
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif p == "/go":
+            # open redirect: bounces to any ?next= value
+            from urllib.parse import urlparse, parse_qs
+            nxt = parse_qs(urlparse(self.path).query).get("next", ["/"])[0]
+            self._bad_headers(302)
+            self.send_header("Location", nxt)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif p == "/backup.zip":
+            body = b"PK\x03\x04" + b"\x00" * 900
+            self._bad_headers(200, "application/zip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif p == "/admin":
+            body = b"<h1>Admin login</h1><form method=post><input name=password type=password></form>"
+            self._bad_headers()
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
