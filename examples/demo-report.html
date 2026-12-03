@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WebVuln Scanner - Report</title><style>
+:root{--bg:#f5f7fb;--card:#ffffff;--ink:#1c2434;--muted:#667085;--line:#e4e9f2;
+--crit:#b42318;--high:#dc6803;--med:#b54708;--low:#026aa2;--info:#667085;--ok:#067647;
+--accent:#155eef;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+header.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:18px 0}
+.brand{font-size:1.5rem;font-weight:800}
+.brand small{display:block;font-size:.8rem;color:var(--muted);font-weight:400}
+.langbtn{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 18px;
+cursor:pointer;font-weight:700;color:var(--accent);font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.score-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.gauge{width:110px;height:110px;border-radius:50%;display:flex;flex-direction:column;align-items:center;
+justify-content:center;font-weight:800;color:#fff;flex-shrink:0}
+.gauge .num{font-size:2rem;line-height:1}.gauge .gr{font-size:1rem;opacity:.9}
+.meta{color:var(--muted);font-size:.9rem}
+.meta b{color:var(--ink)}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pill{border-radius:999px;padding:4px 14px;font-size:.85rem;font-weight:700;color:#fff}
+.badge{display:inline-block;min-width:74px;text-align:center;border-radius:8px;padding:2px 10px;
+font-size:.78rem;font-weight:800;color:#fff}
+.c-critical{background:var(--crit)}.c-high{background:var(--high)}.c-medium{background:var(--med)}
+.c-low{background:var(--low)}.c-info{background:var(--info)}.c-pass{background:var(--ok)}
+.finding{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:#fdfdfe}
+.finding h3{font-size:1rem;margin:6px 0}
+.finding .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.finding p{font-size:.92rem;color:#344054;margin:4px 0}
+.finding .fix{background:#eef4ff;border-radius:8px;padding:8px 12px;font-size:.9rem;margin-top:6px;color:#175cd3}
+.finding .ev{direction:ltr;text-align:left;background:#f2f4f7;border-radius:8px;padding:6px 10px;
+font-family:Consolas,monospace;font-size:.8rem;color:#475467;overflow-x:auto;white-space:pre-wrap;margin-top:6px}
+.legal{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;
+padding:12px 16px;font-size:.88rem;margin-bottom:16px}
+h2.sec{font-size:1.1rem;margin:22px 0 10px}
+.pass li{font-size:.92rem;color:#067647;margin:3px 0;list-style:none}
+.pass li:before{content:"\2713  ";font-weight:800}
+footer{color:var(--muted);font-size:.8rem;text-align:center;margin-top:30px}
+.cat{font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+</style></head><body><div class="wrap" id="app"></div><script>window.SCAN_DATA={"tool": "WebVuln Scanner", "version": "1.0.0", "target": "http://127.0.0.1:8899", "final_url": "http://127.0.0.1:8899", "started_at": "2026-12-03T02:51:31.401764+00:00", "finished_at": "2026-12-03T02:51:31.405077+00:00", "duration_s": 0.0, "status": 200, "redirects": [], "tls": null, "score": 0, "grade": "F", "counts": {"critical": 2, "high": 5, "medium": 4, "low": 8, "info": 2}, "findings": [{"cat": "https", "sev": "high", "title_ar": "الموقع يعمل عبر HTTP غير المشفر", "title_en": "Site served over plain HTTP", "desc_ar": "كل البيانات بين الزائر والسيرفر مكشوفة: كلمات المرور والكوكيز والجلسات.", "desc_en": "All data between visitor and server is exposed: passwords, cookies, sessions.", "fix_ar": "فعّل HTTPS بشهادة TLS ثم حوّل HTTP إلى HTTPS.", "fix_en": "Enable HTTPS with a TLS certificate, then redirect HTTP to HTTPS.", "evidence": "http://127.0.0.1:8899"}, {"cat": "headers", "sev": "high", "title_ar": "مفقود: سياسة أمن المحتوى (CSP)", "title_en": "Missing Content-Security-Policy (CSP)", "desc_ar": "بدون CSP لا يوجد خط دفاع قوي ضد هجمات XSS وحقن المحتوى الخارجي.", "desc_en": "Without CSP there is no strong defense layer against XSS and content injection.", "fix_ar": "ابدأ بسياسة مقيدة مثل: Content-Security-Policy: default-src 'self' ثم وسّعها بحذر.", "fix_en": "Start with a restrictive policy such as: Content-Security-Policy: default-src 'self' then widen carefully.", "evidence": ""}, {"cat": "headers", "sev": "medium", "title_ar": "مفقود: X-Frame-Options (حماية من Clickjacking)", "title_en": "Missing X-Frame-Options (clickjacking protection)", "desc_ar": "يمكن تحميل الصفحة داخل iframe في موقع خبيث وخداع المستخدم للضغط على عناصر مخفية.", "desc_en": "The page can be framed by a malicious site to trick users into hidden clicks.", "fix_ar": "أضف: X-Frame-Options: DENY أو SAMEORIGIN، أو استخدم frame-ancestors داخل CSP.", "fix_en": "Add: X-Frame-Options: DENY or SAMEORIGIN, or use frame-ancestors inside CSP.", "evidence": ""}, {"cat": "headers", "sev": "medium", "title_ar": "مفقود: X-Content-Type-Options", "title_en": "Missing X-Content-Type-Options", "desc_ar": "بدون nosniff قد يخمن المتصفح نوع الملف وينفّذ محتوى مرفوع كأنه سكربت.", "desc_en": "Without nosniff the browser may MIME-sniff uploaded content into executable script.", "fix_ar": "أضف: X-Content-Type-Options: nosniff", "fix_en": "Add: X-Content-Type-Options: nosniff", "evidence": ""}, {"cat": "headers", "sev": "low", "title_ar": "مفقود: Referrer-Policy", "title_en": "Missing Referrer-Policy", "desc_ar": "قد تتسرب روابط كاملة (قد تحتوي رموز جلسات أو بيانات) إلى مواقع خارجية عبر الـ Referer.", "desc_en": "Full URLs (possibly containing tokens) may leak to third-party sites via the Referer header.", "fix_ar": "أضف: Referrer-Policy: strict-origin-when-cross-origin", "fix_en": "Add: Referrer-Policy: strict-origin-when-cross-origin", "evidence": ""}, {"cat": "headers", "sev": "low", "title_ar": "مفقود: Permissions-Policy", "title_en": "Missing Permissions-Policy", "desc_ar": "لا يوجد تحكم في وصول الصفحة للكاميرا والمايكروفون والموقع والميزات الحساسة.", "desc_en": "No control over the page's access to camera, microphone, location and sensitive features.", "fix_ar": "أضف سياسة مثل: Permissions-Policy: camera=(), microphone=(), geolocation=()", "fix_en": "Add a policy such as: Permissions-Policy: camera=(), microphone=(), geolocation=()", "evidence": ""}, {"cat": "cookies", "sev": "medium", "title_ar": "كوكي بدون علامة HttpOnly: sessionid", "title_en": "Cookie missing HttpOnly flag: sessionid", "desc_ar": "يمكن لأي سكربت XSS قراءة هذا الكوكي وسرقة الجلسة.", "desc_en": "Any XSS script can read this cookie and steal the session.", "fix_ar": "أضف علامة HttpOnly (خصوصًا لكوكيز الجلسات).", "fix_en": "Add the HttpOnly flag (especially for session cookies).", "evidence": "Set-Cookie: sessionid=abc123def456ghi789; Path=/"}, {"cat": "cookies", "sev": "low", "title_ar": "كوكي بدون SameSite: sessionid", "title_en": "Cookie missing SameSite: sessionid", "desc_ar": "بدون SameSite يبقى الموقع أكثر عرضة لهجمات CSRF.", "desc_en": "Without SameSite the site is more exposed to CSRF attacks.", "fix_ar": "اضبط SameSite=Lax أو Strict حسب الحاجة.", "fix_en": "Set SameSite=Lax or Strict as appropriate.", "evidence": "Set-Cookie: sessionid=abc123def456ghi789; Path=/"}, {"cat": "cookies", "sev": "low", "title_ar": "كوكي بدون علامة HttpOnly: prefs", "title_en": "Cookie missing HttpOnly flag: prefs", "desc_ar": "يمكن لأي سكربت XSS قراءة هذا الكوكي وسرقة الجلسة.", "desc_en": "Any XSS script can read this cookie and steal the session.", "fix_ar": "أضف علامة HttpOnly (خصوصًا لكوكيز الجلسات).", "fix_en": "Add the HttpOnly flag (especially for session cookies).", "evidence": "Set-Cookie: prefs=theme-dark; Path=/; Secure"}, {"cat": "cookies", "sev": "low", "title_ar": "كوكي بدون SameSite: prefs", "title_en": "Cookie missing SameSite: prefs", "desc_ar": "بدون SameSite يبقى الموقع أكثر عرضة لهجمات CSRF.", "desc_en": "Without SameSite the site is more exposed to CSRF attacks.", "fix_ar": "اضبط SameSite=Lax أو Strict حسب الحاجة.", "fix_en": "Set SameSite=Lax or Strict as appropriate.", "evidence": "Set-Cookie: prefs=theme-dark; Path=/; Secure"}, {"cat": "disclosure", "sev": "low", "title_ar": "تسريب معلومات السيرفر: server", "title_en": "Server information disclosure: server", "desc_ar": "كشف نوع وإصدار السيرفر يساعد المهاجم على اختيار الثغرات المناسبة.", "desc_en": "Revealing server type and version helps an attacker pick matching exploits.", "fix_ar": "أخفِ أو قلّل هذا الهيدر من إعدادات السيرفر (ServerTokens Prod في Apache مثلًا).", "fix_en": "Hide or minimize this header in the server config (e.g. ServerTokens Prod in Apache).", "evidence": "server: Apache/2.2.15 (CentOS)"}, {"cat": "disclosure", "sev": "low", "title_ar": "تسريب معلومات السيرفر: x-powered-by", "title_en": "Server information disclosure: x-powered-by", "desc_ar": "كشف نوع وإصدار السيرفر يساعد المهاجم على اختيار الثغرات المناسبة.", "desc_en": "Revealing server type and version helps an attacker pick matching exploits.", "fix_ar": "أخفِ أو قلّل هذا الهيدر من إعدادات السيرفر (ServerTokens Prod في Apache مثلًا).", "fix_en": "Hide or minimize this header in the server config (e.g. ServerTokens Prod in Apache).", "evidence": "x-powered-by: PHP/5.6.40"}, {"cat": "disclosure", "sev": "low", "title_ar": "تسريب معلومات السيرفر: x-aspnet-version", "title_en": "Server information disclosure: x-aspnet-version", "desc_ar": "كشف نوع وإصدار السيرفر يساعد المهاجم على اختيار الثغرات المناسبة.", "desc_en": "Revealing server type and version helps an attacker pick matching exploits.", "fix_ar": "أخفِ أو قلّل هذا الهيدر من إعدادات السيرفر (ServerTokens Prod في Apache مثلًا).", "fix_en": "Hide or minimize this header in the server config (e.g. ServerTokens Prod in Apache).", "evidence": "x-aspnet-version: 4.0.30319"}, {"cat": "disclosure", "sev": "info", "title_ar": "تسريب نظام إدارة المحتوى: WordPress 5.0.22", "title_en": "CMS fingerprint leaked: WordPress 5.0.22", "desc_ar": "وسم generator يكشف التقنية والإصدار المستخدمين.", "desc_en": "The generator meta tag reveals the technology and version in use.", "fix_ar": "احذف وسم generator أو أخفِ الإصدار.", "fix_en": "Remove the generator tag or hide the version.", "evidence": "<meta name=\"generator\" content=\"WordPress 5.0.22"}, {"cat": "exposure", "sev": "critical", "title_ar": "مستودع Git مكشوف علنًا (/.git)", "title_en": "Exposed Git repository (/.git)", "desc_ar": "مجلد .git متاح من الويب؛ يمكن تنزيل كامل الكود المصدري وتاريخه وأسراره.", "desc_en": "The .git directory is web-accessible; the full source code, history and secrets can be downloaded.", "fix_ar": "امنع الوصول لمجلد .git من إعدادات السيرفر، واحذفه من بيئة الإنتاج إن أمكن.", "fix_en": "Block access to .git at the server level, and remove it from production if possible.", "evidence": "/.git/HEAD -> HTTP 200"}, {"cat": "exposure", "sev": "critical", "title_ar": "ملف بيئة .env مكشوف علنًا", "title_en": "Exposed .env environment file", "desc_ar": "ملف .env عادة يحتوي كلمات مرور قواعد البيانات ومفاتيح API؛ متاح للتحميل الآن.", "desc_en": "A .env file usually holds DB passwords and API keys; it is downloadable right now.", "fix_ar": "انقل .env خارج مجلد الويب واحظر الوصول إليه، وغيّر كل الأسرار الموجودة فيه فورًا.", "fix_en": "Move .env outside the web root, block access to it, and rotate every secret inside it immediately.", "evidence": "/.env -> HTTP 200"}, {"cat": "exposure", "sev": "high", "title_ar": "صفحة حالة السيرفر مكشوفة (/server-status)", "title_en": "Exposed server status page (/server-status)", "desc_ar": "تكشف تفاصيل داخلية: الطلبات الحالية، الروابط، استهلاك الموارد، وعناوين الزوار.", "desc_en": "Reveals internals: live requests, URLs, resource usage and visitor addresses.", "fix_ar": "قيد الوصول إلى localhost أو احذف mod_status من الإنتاج.", "fix_en": "Restrict it to localhost or disable mod_status in production.", "evidence": "/server-status -> HTTP 200"}, {"cat": "exposure", "sev": "info", "title_ar": "ملف robots.txt موجود (معلومة)", "title_en": "robots.txt present (informational)", "desc_ar": "قد يشير إلى مسارات مخفية حساسة مثل /admin. ليس ثغرة بحد ذاته لكنه يستحق المراجعة.", "desc_en": "May point at hidden sensitive paths such as /admin. Not a flaw by itself but worth a review.", "fix_ar": "لا تعتمد على robots.txt لإخفاء صفحات حساسة؛ استخدم مصادقة حقيقية.", "fix_en": "Do not rely on robots.txt to hide sensitive pages; use real authentication.", "evidence": "/robots.txt -> HTTP 200"}, {"cat": "misconfig", "sev": "high", "title_ar": "CORS يجمع wildcard مع credentials", "title_en": "CORS wildcard combined with credentials", "desc_ar": "الجمع بين Access-Control-Allow-Origin: * و credentials يكسر نموذج الأمان.", "desc_en": "Combining Allow-Origin: * with credentials breaks the browser security model.", "fix_ar": "حدّد النطاقات المسموحة صراحة بدل *.", "fix_en": "List allowed origins explicitly instead of *.", "evidence": "ACAO: * | ACAC: true"}, {"cat": "misconfig", "sev": "medium", "title_ar": "طرق HTTP خطيرة مفعّلة: PUT, DELETE, TRACE", "title_en": "Dangerous HTTP methods enabled: PUT, DELETE, TRACE", "desc_ar": "طرق مثل PUT/DELETE/TRACE قد تسمح برفع أو حذف ملفات أو هجمات Cross-Site Tracing.", "desc_en": "Methods like PUT/DELETE/TRACE may allow file upload/deletion or Cross-Site Tracing.", "fix_ar": "عطّل الطرق غير المستخدمة في إعداد السيرفر.", "fix_en": "Disable unused methods in the server configuration.", "evidence": "Allow: GET, POST, OPTIONS, PUT, DELETE, TRACE"}, {"cat": "misconfig", "sev": "high", "title_ar": "طريقة TRACE مفعّلة (ثغرة XST)", "title_en": "TRACE method enabled (XST flaw)", "desc_ar": "TRACE يعكس الطلب ويمكّن سرقة الكوكيز حتى مع HttpOnly عبر Cross-Site Tracing.", "desc_en": "TRACE echoes the request and enables cookie theft even with HttpOnly via XST.", "fix_ar": "عطّل TRACE (TraceEnable off في Apache).", "fix_en": "Disable TRACE (TraceEnable off in Apache).", "evidence": "TRACE returned HTTP 200 with echoed request"}], "passed": [], "legal_ar": "تنبيه قانوني: هذه الأداة مخصصة لفحص المواقع التي تملكها أو لديك إذن كتابي صريح باختبارها فقط. الفحص بدون إذن جريمة يعاقب عليها القانون.", "legal_en": "LEGAL NOTICE: Only scan websites you own or have explicit written permission to test. Unauthorized scanning is a crime."};</script><script>
+let LANG='ar';
+const T={
+ title:{ar:'تقرير فحص ثغرات الويب',en:'Web Vulnerability Scan Report'},
+ score:{ar:'نتيجة الأمان',en:'Security score'},
+ target:{ar:'الهدف',en:'Target'},final:{ar:'الرابط النهائي',en:'Final URL'},
+ status:{ar:'حالة HTTP',en:'HTTP status'},dur:{ar:'مدة الفحص',en:'Scan duration'},
+ when:{ar:'تاريخ الفحص',en:'Scanned at'},sec:{ar:'ث',en:'s'},
+ findings:{ar:'النتائج',en:'Findings'},passed:{ar:'فحوصات سليمة',en:'Passed checks'},
+ fix:{ar:'الحل',en:'Fix'},ev:{ar:'الدليل',en:'Evidence'},
+ counts:{critical:{ar:'حرجة',en:'Critical'},high:{ar:'عالية',en:'High'},medium:{ar:'متوسطة',en:'Medium'},
+ low:{ar:'منخفضة',en:'Low'},info:{ar:'معلومات',en:'Info'}},
+ nofind:{ar:'لا توجد نتائج — ممتاز!',en:'No findings — excellent!'},
+ cats:{headers:{ar:'هيدرز الأمان',en:'Security headers'},https:{ar:'HTTPS و TLS',en:'HTTPS & TLS'},
+ cookies:{ar:'أمان الكوكيز',en:'Cookie security'},disclosure:{ar:'تسريب معلومات',en:'Info disclosure'},
+ exposure:{ar:'ملفات مكشوفة',en:'Exposed files'},misconfig:{ar:'إعدادات خاطئة',en:'Misconfiguration'}}
+};
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function gradeColor(g){return {A:'#067647',B:'#079455',C:'#b54708',D:'#dc6803',F:'#b42318'}[g]||'#667085'}
+function render(){
+ const d=window.SCAN_DATA;
+ document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+ let pills='';
+ for(const s of ['critical','high','medium','low','info'])
+   pills+=`<span class="pill c-${s}">${T.counts[s][LANG]}: ${d.counts[s]||0}</span>`;
+ let fh='';
+ if(!d.findings.length)fh=`<div class="card"><b>${T.nofind[LANG]}</b></div>`;
+ else{
+  const order={critical:0,high:1,medium:2,low:3,info:4};
+  const fs=[...d.findings].sort((a,b)=>order[a.sev]-order[b.sev]);
+  for(const f of fs){
+   fh+=`<div class="finding"><div class="row"><span class="badge c-${f.sev}">${T.counts[f.sev][LANG]}</span>
+   <span class="cat">${(T.cats[f.cat]||{})[LANG]||f.cat}</span></div>
+   <h3>${esc(f['title_'+LANG])}</h3>
+   <p>${esc(f['desc_'+LANG])}</p>
+   <div class="fix">🛠 <b>${T.fix[LANG]}:</b> ${esc(f['fix_'+LANG])}</div>
+   ${f.evidence?`<div class="ev">${esc(f.evidence)}</div>`:''}</div>`;
+  }
+ }
+ let ph='<ul class="pass">';for(const p of d.passed)ph+=`<li>${esc(p[LANG])}</li>`;ph+='</ul>';
+ document.getElementById('app').innerHTML=`
+ <header class="top"><div class="brand">🛡 WebVuln Scanner<small>${T.title[LANG]}</small></div>
+ <button class="langbtn" onclick="LANG=LANG==='ar'?'en':'ar';render()">${LANG==='ar'?'English':'العربية'}</button></header>
+ <div class="legal">⚠ ${esc(LANG==='ar'?d.legal_ar:d.legal_en)}</div>
+ <div class="card"><div class="score-row">
+  <div class="gauge" style="background:${gradeColor(d.grade)}"><span class="num">${d.score}</span><span class="gr">${d.grade}</span></div>
+  <div class="meta">
+   <div><b>${T.target[LANG]}:</b> ${esc(d.target)}</div>
+   <div><b>${T.final[LANG]}:</b> ${esc(d.final_url)}</div>
+   <div><b>${T.status[LANG]}:</b> ${d.status} &nbsp; <b>${T.dur[LANG]}:</b> ${d.duration_s}${T.sec[LANG]}</div>
+   <div><b>${T.when[LANG]}:</b> ${esc(d.finished_at)}</div>
+   <div class="pills">${pills}</div>
+  </div></div></div>
+ <h2 class="sec">${T.findings[LANG]} (${d.findings.length})</h2>${fh}
+ <h2 class="sec">${T.passed[LANG]} (${d.passed.length})</h2><div class="card">${ph}</div>`;
+}
+render();
+</script></body></html>
